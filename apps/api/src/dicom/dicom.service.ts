@@ -397,6 +397,11 @@ export class DicomService {
           );
         }
       }
+      if (!history) {
+        throw new BadRequestException(
+          'Patient name, age, gender, and clinical history are required for PNG/JPEG image uploads',
+        );
+      }
       convertedImageBuffers = await convertPngJpegFiles(files, hospitalId, history);
     }
 

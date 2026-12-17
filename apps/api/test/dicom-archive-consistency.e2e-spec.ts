@@ -185,6 +185,31 @@ afterAll(async () => {
 });
 
 describe('DICOM archive consistency', () => {
+  it('requires history for image uploads only after validating their signatures', async () => {
+    const invalidImage = await hospitalAgent
+      .post('/api/dicom/ingest')
+      .attach('file', Buffer.from('not an image'), {
+        filename: 'invalid.png',
+        contentType: 'image/png',
+      });
+    expect(invalidImage.status).toBe(400);
+    expect(invalidImage.body.message).toContain('not a valid PNG or JPEG file');
+
+    const pngSignature = Buffer.from([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+    ]);
+    const missingHistory = await hospitalAgent
+      .post('/api/dicom/ingest')
+      .attach('file', pngSignature, {
+        filename: 'image.png',
+        contentType: 'image/png',
+      });
+    expect(missingHistory.status).toBe(400);
+    expect(missingHistory.body.message).toContain(
+      'required for PNG/JPEG image uploads',
+    );
+  });
+
   it('does not treat a DB-only cancelled study as an expected Orthanc study', async () => {
     await createIndexedStudy({
       status: 'CANCELLED',

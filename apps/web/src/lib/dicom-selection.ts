@@ -49,6 +49,20 @@ export interface SelectedFile {
   file?: File;
 }
 
+export type SelectionKind = "empty" | "dicom" | "images" | "mixed";
+
+/** Classify names for upload-form behavior; the API validates file contents. */
+export function classifySelection(
+  files: readonly Pick<SelectedFile, "name">[],
+): SelectionKind {
+  const imageCount = files.filter((file) =>
+    /\.(png|jpe?g)$/i.test(file.name),
+  ).length;
+  if (imageCount === 0) return files.length === 0 ? "empty" : "dicom";
+  if (imageCount === files.length) return "images";
+  return "mixed";
+}
+
 /**
  * Why a selection was refused.
  *

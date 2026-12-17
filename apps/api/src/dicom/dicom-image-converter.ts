@@ -71,7 +71,7 @@ export function hasImageExtension(name: string): boolean {
 export async function convertPngJpegFiles(
   files: Express.Multer.File[],
   hospitalId: string,
-  history?: StudyHistoryForm,
+  history: StudyHistoryForm,
 ): Promise<Buffer[]> {
   if (files.length > IMAGE_CONVERSION_LIMITS.MAX_IMAGES) {
     throw new BadRequestException('Too many images in the upload');
@@ -117,10 +117,10 @@ export async function convertPngJpegFiles(
       metadataPath,
       JSON.stringify({
         patientId: `AXS-IMAGE-${hospitalId}-${Date.now()}`,
-        patientName: history?.patientName || 'Unknown Patient',
-        patientAge: history?.patientAge,
-        gender: history?.gender || 'U',
-        referringPhysician: history?.referringPhysician || '',
+        patientName: history.patientName,
+        patientAge: history.patientAge,
+        gender: history.gender,
+        referringPhysician: history.referringPhysician || '',
         studyDescription: 'Secondary Capture',
         maxFileBytes: IMAGE_CONVERSION_LIMITS.MAX_FILE_BYTES,
         maxDimension: IMAGE_CONVERSION_LIMITS.MAX_DIMENSION,

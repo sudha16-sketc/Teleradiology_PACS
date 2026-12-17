@@ -24,6 +24,7 @@ import {
   type PickedFile,
 } from "@/lib/desktop-bridge";
 import {
+  classifySelection,
   validateSelection,
   humanBytes,
   type SelectedFile,
@@ -128,6 +129,7 @@ export default function SubmitStudyPage() {
 
   const isUploading = stage === "uploading" || stage === "sending";
   const desktop = isDesktop();
+  const isImageOnlyUpload = classifySelection(files) === "images";
 
   const clearMessages = useCallback(() => {
     setSelectionError(null);
@@ -157,6 +159,13 @@ export default function SubmitStudyPage() {
       }
 
       setFiles(outcome.files);
+      if (classifySelection(outcome.files) !== "images") {
+        setHistoryForm(INITIAL_HISTORY);
+        setHistoryAttachment(null);
+        setAttachmentUploadFailure(null);
+        setAttachmentUploaded(false);
+        if (attachmentInputRef.current) attachmentInputRef.current.value = "";
+      }
     },
     [clearMessages],
   );
@@ -331,42 +340,52 @@ export default function SubmitStudyPage() {
   const handleUpload = async () => {
     if (!files.length || isUploading) return;
 
+    const selectionKind = classifySelection(files);
+    if (selectionKind === "mixed") {
+      setSelectionError(
+        "PNG/JPEG images cannot be mixed with DICOM or ZIP files in one upload.",
+      );
+      return;
+    }
+    const requiresHistory = selectionKind === "images";
     const age = Number(historyForm.patientAge);
-    if (!historyForm.patientName.trim()) {
-      setHistoryError("Patient name is required.");
-      return;
-    }
-    if (
-      historyForm.patientAge === "" ||
-      !Number.isInteger(age) ||
-      age < 0 ||
-      age > 130
-    ) {
-      setHistoryError("Enter a patient age between 0 and 130.");
-      return;
-    }
-    if (!historyForm.gender) {
-      setHistoryError("Patient gender is required.");
-      return;
-    }
-    if (!historyForm.clinicalHistory.trim()) {
-      setHistoryError("Clinical history is required.");
-      return;
-    }
-    if (historyForm.clinicalHistory.length > 10000) {
-      setHistoryError("Clinical history must be 10,000 characters or fewer.");
-      return;
-    }
-    if (
-      historyAttachment &&
-      historyAttachment.size > MAX_HISTORY_ATTACHMENT_BYTES
-    ) {
-      setHistoryError("Supporting files must be 10 MB or smaller.");
-      return;
-    }
-    if (historyAttachment && !historyAttachmentMimeType(historyAttachment)) {
-      setHistoryError("Choose a PDF, JPEG, or PNG supporting file.");
-      return;
+    if (requiresHistory) {
+      if (!historyForm.patientName.trim()) {
+        setHistoryError("Patient name is required.");
+        return;
+      }
+      if (
+        historyForm.patientAge === "" ||
+        !Number.isInteger(age) ||
+        age < 0 ||
+        age > 130
+      ) {
+        setHistoryError("Enter a patient age between 0 and 130.");
+        return;
+      }
+      if (!historyForm.gender) {
+        setHistoryError("Patient gender is required.");
+        return;
+      }
+      if (!historyForm.clinicalHistory.trim()) {
+        setHistoryError("Clinical history is required.");
+        return;
+      }
+      if (historyForm.clinicalHistory.length > 10000) {
+        setHistoryError("Clinical history must be 10,000 characters or fewer.");
+        return;
+      }
+      if (
+        historyAttachment &&
+        historyAttachment.size > MAX_HISTORY_ATTACHMENT_BYTES
+      ) {
+        setHistoryError("Supporting files must be 10 MB or smaller.");
+        return;
+      }
+      if (historyAttachment && !historyAttachmentMimeType(historyAttachment)) {
+        setHistoryError("Choose a PDF, JPEG, or PNG supporting file.");
+        return;
+      }
     }
 
     clearMessages();
@@ -374,11 +393,13 @@ export default function SubmitStudyPage() {
 
     try {
       const formData = new FormData();
-      formData.append("patientName", historyForm.patientName.trim());
-      formData.append("patientAge", String(age));
-      formData.append("gender", historyForm.gender);
-      formData.append("referringPhysician", historyForm.referringPhysician.trim());
-      formData.append("clinicalHistory", historyForm.clinicalHistory.trim());
+      if (requiresHistory) {
+        formData.append("patientName", historyForm.patientName.trim());
+        formData.append("patientAge", String(age));
+        formData.append("gender", historyForm.gender);
+        formData.append("referringPhysician", historyForm.referringPhysician.trim());
+        formData.append("clinicalHistory", historyForm.clinicalHistory.trim());
+      }
 
       for (const file of files) {
         if (file.file) {
@@ -409,7 +430,7 @@ export default function SubmitStudyPage() {
       // Success: the study is in, so the shell's read access to the source files
       // is no longer needed and is withdrawn immediately.
       releaseSelection(files);
-      if (historyAttachment) {
+      if (requiresHistory && historyAttachment) {
         await uploadHistoryAttachment(
           response.data.study.studyInstanceUid,
           historyAttachment,
@@ -491,7 +512,7 @@ export default function SubmitStudyPage() {
               </h1>
 
               <p className="text-sm text-muted-foreground">
-                Upload DICOM data and provide the patient history for this study
+                Upload DICOM/ZIP studies or image collections with required clinical history
               </p>
             </div>
           </div>
@@ -511,6 +532,10 @@ export default function SubmitStudyPage() {
               <p className="mt-1 text-sm text-muted-foreground">
                 Upload DICOM/ZIP data or multiple PNG/JPEG images
                 to create one study.
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Patient details and clinical history are required for
+                PNG/JPEG image uploads, not for DICOM/ZIP studies.
               </p>
             </div>
 
@@ -748,13 +773,15 @@ export default function SubmitStudyPage() {
               </div>
             )}
 
-            <section className="mt-6 rounded-lg border border-border bg-surface p-6">
-              <h3 className="text-base font-semibold">Patient History</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Required information is validated before the DICOM study is processed.
-              </p>
+            {isImageOnlyUpload && (
+              <section className="mt-6 rounded-lg border border-border bg-surface p-6">
+                <h3 className="text-base font-semibold">Patient History</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Required information is validated before the images are
+                  converted into a study.
+                </p>
 
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <div className="mt-5 grid gap-4 sm:grid-cols-2">
                 <label className="text-sm font-medium">
                   Patient Name <span className="text-destructive">*</span>
                   <input
@@ -887,14 +914,15 @@ export default function SubmitStudyPage() {
                       : ""}
                   </p>
                 </div>
-              </div>
+                </div>
 
-              {historyError && (
-                <p className="mt-4 text-sm text-destructive" role="alert">
-                  {historyError}
-                </p>
-              )}
-            </section>
+                {historyError && (
+                  <p className="mt-4 text-sm text-destructive" role="alert">
+                    {historyError}
+                  </p>
+                )}
+              </section>
+            )}
 
             {selectionError && (
               <div className="mt-6 flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
@@ -1091,7 +1119,7 @@ export default function SubmitStudyPage() {
               </div>
             )}
 
-            {historyAttachment && (
+            {isImageOnlyUpload && historyAttachment && (
               <div className="mx-6 mb-6 rounded-md border border-border p-4">
                 {attachmentUploading ? (
                   <p className="flex items-center gap-2 text-sm text-muted-foreground">
