@@ -156,7 +156,8 @@ export default function HospitalReportDetailPage() {
           </div>
           <div className="text-sm text-text-muted">
             {study.studyDescription || "Radiology Study"} ·{" "}
-            {study.accessionNumber} · {study.modality}
+            {study.accessionNumber} · {study.modality} · Gender:{" "}
+            {study.patient?.gender ?? "—"}
           </div>
         </div>
         <StatusBadge status={status} />

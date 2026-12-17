@@ -210,6 +210,9 @@ export default function ReportsPage() {
                   <span className="font-mono text-xs text-text-muted">
                     {report.study?.patient?.patientId ?? "—"}
                   </span>
+                  <span className="text-xs text-text-muted">
+                    Gender: {report.study?.patient?.gender ?? "—"}
+                  </span>
                 </div>
                 <div className="flex flex-col">
                   <span className="text-sm text-text-primary">

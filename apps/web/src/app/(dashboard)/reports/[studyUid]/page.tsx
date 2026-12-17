@@ -79,6 +79,7 @@ export default function ReportEditorPage() {
     <aside className="w-72 flex-shrink-0 overflow-y-auto">
       <ReportSidebar
         patientUid={study.patient?.patientId ?? "—"}
+        patientGender={study.patient?.gender}
         accessionNumber={study.accessionNumber}
         modality={study.modality}
         studyDescription={study.studyDescription}

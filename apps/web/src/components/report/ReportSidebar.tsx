@@ -4,6 +4,7 @@ import { ExternalLink, User } from "lucide-react";
 
 interface ReportSidebarProps {
   patientUid: string;
+  patientGender?: string;
   accessionNumber: string;
   modality: string;
   studyDescription: string;
@@ -15,6 +16,7 @@ interface ReportSidebarProps {
 
 export function ReportSidebar({
   patientUid,
+  patientGender,
   accessionNumber,
   modality,
   studyDescription,
@@ -27,15 +29,20 @@ export function ReportSidebar({
     <div className="flex flex-col gap-4">
       <div className="rounded-md border border-border bg-surface p-4">
         <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-text-muted">
-          Patient UID
+          Patient Details
         </h3>
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-accent/10 text-accent">
             <User size={16} />
           </div>
-          <p className="min-w-0 break-all font-mono text-xs text-text-primary">
-            {patientUid || "—"}
-          </p>
+          <dl className="min-w-0">
+            <dt className="text-xs text-text-muted">Patient UID</dt>
+            <dd className="break-all font-mono text-xs text-text-primary">
+              {patientUid || "—"}
+            </dd>
+            <dt className="mt-1 text-xs text-text-muted">Gender</dt>
+            <dd className="text-sm text-text-primary">{patientGender || "—"}</dd>
+          </dl>
         </div>
       </div>
 

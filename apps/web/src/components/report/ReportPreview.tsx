@@ -120,6 +120,7 @@ export function ReportPreview({
 
           <section className="grid grid-cols-2 gap-x-8 gap-y-2 border-b border-neutral-300 py-4 text-[12px]">
             <Detail label="Patient UID" value={study.patient?.patientId} mono />
+            <Detail label="Gender" value={study.patient?.gender} />
             <Detail label="Study UID" value={study.studyInstanceUid} mono />
             <Detail label="Accession Number" value={study.accessionNumber} mono />
             <Detail label="Modality / Body Part" value={`${study.modality} / ${study.bodyPart}`} />

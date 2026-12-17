@@ -522,6 +522,9 @@ describe('Phase 5 — Review & Hospital Delivery', () => {
       expect(documentXml).toContain(`${token}-impression`);
       expect(documentXml).toContain('Phase5 clinical history');
       expect(documentXml).toContain('Phase5 Patient');
+      expect(documentXml).toMatch(
+        /<w:t>Gender: <\/w:t><\/w:r><w:r><w:t xml:space="preserve">U<\/w:t>/,
+      );
       await mmcAgent
         .get(`/api/reports/hospital/${s.studyInstanceUid}/docx`)
         .expect(403);

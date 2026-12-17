@@ -295,6 +295,9 @@ export default function HospitalTrackerPage() {
                 <span className="text-sm font-medium text-text-primary">
                   {activeStudy.patient?.displayName ?? "—"}
                 </span>
+                <span className="text-xs text-text-muted">
+                  Gender: {activeStudy.patient?.gender ?? "—"}
+                </span>
                 <span className="font-mono text-xs text-text-muted">
                   {activeStudy.accessionNumber}
                 </span>
@@ -351,7 +354,10 @@ export default function HospitalTrackerPage() {
                       className="border-b border-border last:border-b-0 hover:bg-surface-raised/50"
                     >
                       <td className="px-4 py-2.5 font-medium text-text-primary">
-                        {s.patient?.displayName ?? "—"}
+                        <div>{s.patient?.displayName ?? "—"}</div>
+                        <div className="text-xs font-normal text-text-muted">
+                          Gender: {s.patient?.gender ?? "—"}
+                        </div>
                       </td>
                       <td className="px-4 py-2.5 text-text-muted">
                         {s.studyDescription}

@@ -138,9 +138,14 @@ export default function MyQueuePage() {
                   priority={item.study.priority}
                   status={item.study.status}
                 />
-                <span className="text-sm font-medium text-text-primary">
-                  {item.study?.patient?.displayName ?? "—"}
-                </span>
+                <div className="flex flex-col">
+                  <span className="text-sm font-medium text-text-primary">
+                    {item.study?.patient?.displayName ?? "—"}
+                  </span>
+                  <span className="text-xs text-text-muted">
+                    Gender: {item.study?.patient?.gender ?? "—"}
+                  </span>
+                </div>
               </div>
               <span className="font-mono text-xs text-text-muted">
                 {item.study.accessionNumber}

@@ -520,6 +520,9 @@ export default function WorklistPage() {
                 <span className="text-xs text-text-muted">
                   {item.study.accessionNumber}
                 </span>
+                <span className="text-xs text-text-muted">
+                  Gender: {item.study.patient.gender ?? "—"}
+                </span>
               </div>
               <div className="flex flex-col">
                 <span className="text-sm text-text-primary">

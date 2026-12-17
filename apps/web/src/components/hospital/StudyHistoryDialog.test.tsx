@@ -40,6 +40,7 @@ describe("StudyHistoryDialog", () => {
 
     expect(await screen.findByText("History Test")).toBeTruthy();
     expect(screen.getByText("54")).toBeTruthy();
+    expect(screen.getByText("F")).toBeTruthy();
     expect(screen.getByText("Symptoms and relevant history.")).toBeTruthy();
     expect(
       screen.getByRole("link", { name: /supporting-notes\.pdf/i }).getAttribute("href"),
