@@ -10,9 +10,12 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve, basename } from 'node:path';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AuditService } from '../audit/audit.service.js';
+import { runSerializable } from '../common/db/serializable.js';
 import { resolveStudyUid } from './study-identifier.js';
 import { StudiesService } from './studies.service.js';
 import { MAX_STUDY_HISTORY_ATTACHMENT_BYTES } from './study-history.constants.js';
+import { UpdateStudyHistoryDto } from './dto/update-study-history.dto.js';
 
 const MIME_EXTENSION: Record<string, string> = {
   'application/pdf': '.pdf',
@@ -37,6 +40,7 @@ export class StudyHistoryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly studies: StudiesService,
+    private readonly audit: AuditService,
   ) {}
 
   async getHistory(studyUid: string, user: HistoryActor) {
@@ -67,9 +71,75 @@ export class StudyHistoryService {
         gender: study.patient.gender,
         referringPhysician: study.referringPhysician,
         clinicalHistory: study.clinicalHistory,
+        canEditClinicalHistory: this.canEditClinicalHistory(study, user),
         attachment: study.historyAttachments[0] ?? null,
       },
     };
+  }
+
+  async updateClinicalHistory(
+    studyUid: string,
+    dto: UpdateStudyHistoryDto,
+    user: HistoryActor,
+  ) {
+    const uid = await resolveStudyUid(this.prisma, studyUid);
+    const clinicalHistory = dto.clinicalHistory.trim();
+    return runSerializable(this.prisma, async (tx) => {
+      const study = await tx.study.findUnique({
+        where: { studyInstanceUid: uid },
+      });
+      if (!study) throw new NotFoundException(`Study ${uid} not found`);
+      this.assertCanEditClinicalHistory(study, user);
+      if (study.clinicalHistory === clinicalHistory) {
+        return { data: { clinicalHistory } };
+      }
+
+      const updated = await tx.study.update({
+        where: { id: study.id },
+        data: { clinicalHistory },
+        select: { clinicalHistory: true },
+      });
+      await this.audit.createTx(tx, {
+        actorId: user.id,
+        actorName: user.role,
+        actorRole: user.role,
+        action: 'STUDY_HISTORY_UPDATED',
+        resource: 'STUDY',
+        resourceId: study.id,
+        metadata: { studyUid: uid },
+      });
+      return { data: updated };
+    });
+  }
+
+  async deleteClinicalHistory(studyUid: string, user: HistoryActor) {
+    const uid = await resolveStudyUid(this.prisma, studyUid);
+    return runSerializable(this.prisma, async (tx) => {
+      const study = await tx.study.findUnique({
+        where: { studyInstanceUid: uid },
+      });
+      if (!study) throw new NotFoundException(`Study ${uid} not found`);
+      this.assertCanEditClinicalHistory(study, user);
+      if (!study.clinicalHistory.trim()) {
+        return { data: { clinicalHistory: '' } };
+      }
+
+      const updated = await tx.study.update({
+        where: { id: study.id },
+        data: { clinicalHistory: '' },
+        select: { clinicalHistory: true },
+      });
+      await this.audit.createTx(tx, {
+        actorId: user.id,
+        actorName: user.role,
+        actorRole: user.role,
+        action: 'STUDY_HISTORY_DELETED',
+        resource: 'STUDY',
+        resourceId: study.id,
+        metadata: { studyUid: uid },
+      });
+      return { data: updated };
+    });
   }
 
   async uploadAttachment(
@@ -188,6 +258,36 @@ export class StudyHistoryService {
       process.env.AXIS_STUDY_HISTORY_DIR ??
         join(process.cwd(), 'uploads', 'study-history'),
     );
+  }
+
+  private canEditClinicalHistory(
+    study: { status: string },
+    user: HistoryActor,
+  ): boolean {
+    return (
+      ['HOSPITAL', 'ADMIN', 'MANAGER'].includes(user.role) &&
+      ['HOSPITAL_SUBMITTED', 'UNASSIGNED'].includes(study.status)
+    );
+  }
+
+  private assertCanEditClinicalHistory(
+    study: {
+      id: string;
+      hospitalId: string | null;
+      assignedRadiologistId: string | null;
+      status: string;
+    },
+    user: HistoryActor,
+  ): void {
+    this.studies.assertCanView(study, user);
+    if (!['HOSPITAL', 'ADMIN', 'MANAGER'].includes(user.role)) {
+      throw new ForbiddenException('Your role cannot edit clinical history');
+    }
+    if (!['HOSPITAL_SUBMITTED', 'UNASSIGNED'].includes(study.status)) {
+      throw new ConflictException(
+        'Clinical history can only be changed before the study is assigned',
+      );
+    }
   }
 
   private safeOriginalName(originalName: string): string {

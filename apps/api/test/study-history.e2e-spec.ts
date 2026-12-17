@@ -110,6 +110,65 @@ describe('Study history form', () => {
     });
   });
 
+  it('lets the owning hospital update and delete pre-assignment clinical history with audit records', async () => {
+    const { studyUid, response: created } = await createStudy(hospitalAgent);
+    const studyId = created.body.data.id as string;
+    const updatedText = 'Updated symptoms and relevant history.';
+
+    await hospitalAgent
+      .patch(`/api/studies/${studyUid}/history`)
+      .send({ clinicalHistory: updatedText })
+      .expect(200, { data: { clinicalHistory: updatedText } });
+
+    const updated = await hospitalAgent
+      .get(`/api/studies/${studyUid}/history`)
+      .expect(200);
+    expect(updated.body.data.clinicalHistory).toBe(updatedText);
+
+    await hospitalAgent
+      .delete(`/api/studies/${studyUid}/history`)
+      .expect(200, { data: { clinicalHistory: '' } });
+
+    const deleted = await hospitalAgent
+      .get(`/api/studies/${studyUid}/history`)
+      .expect(200);
+    expect(deleted.body.data.clinicalHistory).toBe('');
+
+    const auditRows = await prisma.auditLog.findMany({
+      where: {
+        resourceId: studyId,
+        action: { in: ['STUDY_HISTORY_UPDATED', 'STUDY_HISTORY_DELETED'] },
+      },
+    });
+    expect(auditRows).toHaveLength(2);
+    expect(auditRows.map((entry) => entry.action)).toEqual(
+      expect.arrayContaining(['STUDY_HISTORY_UPDATED', 'STUDY_HISTORY_DELETED']),
+    );
+    expect(JSON.stringify(auditRows.map((entry) => entry.metadata))).not.toContain(
+      updatedText,
+    );
+  });
+
+  it('blocks other hospitals and disallows history changes after assignment', async () => {
+    const { studyUid, response: created } = await createStudy(hospitalAgent);
+    const payload = { clinicalHistory: 'Authorized update only.' };
+
+    await otherHospitalAgent
+      .patch(`/api/studies/${studyUid}/history`)
+      .send(payload)
+      .expect(403);
+
+    await prisma.study.update({
+      where: { id: created.body.data.id },
+      data: { status: 'ASSIGNED' },
+    });
+    await hospitalAgent
+      .patch(`/api/studies/${studyUid}/history`)
+      .send(payload)
+      .expect(409);
+    await hospitalAgent.delete(`/api/studies/${studyUid}/history`).expect(409);
+  });
+
   it('allows the owning hospital to upload and retrieve one private supporting file', async () => {
     const { studyUid } = await createStudy(hospitalAgent);
     const pdf = Buffer.from('%PDF-1.4\nHistory document\n%%EOF');

@@ -1,7 +1,10 @@
 import {
   BadRequestException,
+  Body,
   Controller,
+  Delete,
   Get,
+  Patch,
   Param,
   Post,
   Res,
@@ -14,6 +17,7 @@ import type { Response } from 'express';
 import type { UserRole } from '@prisma/client';
 import { CurrentUser, Roles } from '../auth/auth.decorators.js';
 import { StudyHistoryService } from './study-history.service.js';
+import { UpdateStudyHistoryDto } from './dto/update-study-history.dto.js';
 import {
   MAX_STUDY_HISTORY_ATTACHMENT_BYTES,
   STUDY_HISTORY_ATTACHMENT_MIME_TYPES,
@@ -40,6 +44,25 @@ export class StudyHistoryController {
     @CurrentUser() user: RequestUser,
   ) {
     return this.history.getHistory(studyUid, user);
+  }
+
+  @Patch(':studyUid/history')
+  @Roles('HOSPITAL', 'ADMIN', 'MANAGER')
+  updateClinicalHistory(
+    @Param('studyUid') studyUid: string,
+    @Body() dto: UpdateStudyHistoryDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.history.updateClinicalHistory(studyUid, dto, user);
+  }
+
+  @Delete(':studyUid/history')
+  @Roles('HOSPITAL', 'ADMIN', 'MANAGER')
+  deleteClinicalHistory(
+    @Param('studyUid') studyUid: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.history.deleteClinicalHistory(studyUid, user);
   }
 
   @Post(':studyUid/history/attachments')

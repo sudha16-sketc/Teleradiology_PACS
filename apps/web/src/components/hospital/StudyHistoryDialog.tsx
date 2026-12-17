@@ -18,11 +18,16 @@ interface StudyHistory {
   gender: string | null;
   referringPhysician: string;
   clinicalHistory: string;
+  canEditClinicalHistory: boolean;
   attachment: HistoryAttachment | null;
 }
 
 interface HistoryEnvelope {
   data: StudyHistory;
+}
+
+interface HistoryMutationEnvelope {
+  data: { clinicalHistory: string };
 }
 
 interface StudyHistoryDialogProps {
@@ -37,15 +42,22 @@ export function StudyHistoryDialog({
   const [history, setHistory] = useState<StudyHistory | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [draftHistory, setDraftHistory] = useState("");
+  const [isEditing, setIsEditing] = useState(false);
+  const [isMutating, setIsMutating] = useState(false);
+  const [mutationError, setMutationError] = useState<string | null>(null);
+  const [mutationMessage, setMutationMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setIsLoading(true);
     setErrorMessage(null);
+    setHistory(null);
     try {
       const response = await apiClient.get<HistoryEnvelope>(
         `/studies/${encodeURIComponent(studyUid)}/history`,
       );
       setHistory(response.data);
+      setDraftHistory(response.data.clinicalHistory);
     } catch (error: unknown) {
       setErrorMessage(failureOf(error).message);
     } finally {
@@ -56,6 +68,65 @@ export function StudyHistoryDialog({
   useEffect(() => {
     void load();
   }, [load]);
+
+  const saveHistory = async () => {
+    if (!history || isMutating) return;
+    const clinicalHistory = draftHistory.trim();
+    if (!clinicalHistory) {
+      setMutationError("Clinical history cannot be blank. Use Delete to remove it.");
+      return;
+    }
+    if (clinicalHistory.length > 10000) {
+      setMutationError("Clinical history must be 10,000 characters or fewer.");
+      return;
+    }
+
+    setIsMutating(true);
+    setMutationError(null);
+    setMutationMessage(null);
+    try {
+      const response = await apiClient.patch<HistoryMutationEnvelope>(
+        `/studies/${encodeURIComponent(studyUid)}/history`,
+        { clinicalHistory },
+      );
+      setHistory({ ...history, clinicalHistory: response.data.clinicalHistory });
+      setDraftHistory(response.data.clinicalHistory);
+      setIsEditing(false);
+      setMutationMessage("Clinical history updated.");
+    } catch (error: unknown) {
+      setMutationError(failureOf(error).message);
+    } finally {
+      setIsMutating(false);
+    }
+  };
+
+  const deleteHistory = async () => {
+    if (!history || isMutating) return;
+    if (
+      !window.confirm(
+        "Delete this clinical history? This action cannot be undone.",
+      )
+    ) {
+      return;
+    }
+
+    setIsMutating(true);
+    setMutationError(null);
+    setMutationMessage(null);
+    try {
+      const response = await apiClient.delete<HistoryMutationEnvelope>(
+        `/studies/${encodeURIComponent(studyUid)}/history`,
+      );
+      setHistory({ ...history, clinicalHistory: response.data.clinicalHistory });
+      setDraftHistory("");
+      setIsEditing(false);
+      setMutationMessage("Clinical history deleted.");
+    } catch (error: unknown) {
+      setMutationError(failureOf(error).message);
+    } finally {
+      setIsMutating(false);
+    }
+  };
 
   return (
     <div
@@ -135,12 +206,87 @@ export function StudyHistoryDialog({
             </div>
 
             <div>
-              <h3 className="text-xs font-medium text-muted-foreground">
-                Clinical History
-              </h3>
-              <p className="mt-1 whitespace-pre-wrap break-words">
-                {history.clinicalHistory || "—"}
-              </p>
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-xs font-medium text-muted-foreground">
+                  Clinical History
+                </h3>
+                {history.canEditClinicalHistory && !isEditing && (
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDraftHistory(history.clinicalHistory);
+                        setMutationError(null);
+                        setMutationMessage(null);
+                        setIsEditing(true);
+                      }}
+                      className="rounded border border-border px-2 py-1 text-xs font-medium hover:bg-muted"
+                    >
+                      Edit history
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void deleteHistory()}
+                      disabled={isMutating || !history.clinicalHistory.trim()}
+                      className="rounded border border-destructive/40 px-2 py-1 text-xs font-medium text-destructive hover:bg-destructive/5 disabled:opacity-50"
+                    >
+                      Delete history
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {isEditing ? (
+                <div className="mt-2 space-y-2">
+                  <textarea
+                    aria-label="Clinical History"
+                    rows={6}
+                    maxLength={10000}
+                    value={draftHistory}
+                    onChange={(event) => setDraftHistory(event.target.value)}
+                    className="w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-sm"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {draftHistory.length}/10,000 characters
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void saveHistory()}
+                      disabled={isMutating}
+                      className="rounded bg-accent px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                    >
+                      {isMutating ? "Saving…" : "Save history"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDraftHistory(history.clinicalHistory);
+                        setIsEditing(false);
+                        setMutationError(null);
+                      }}
+                      disabled={isMutating}
+                      className="rounded border border-border px-3 py-1.5 text-xs font-medium disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-1 whitespace-pre-wrap break-words">
+                  {history.clinicalHistory || "—"}
+                </p>
+              )}
+              {mutationError && (
+                <p className="mt-2 text-sm text-destructive" role="alert">
+                  {mutationError}
+                </p>
+              )}
+              {mutationMessage && (
+                <p className="mt-2 text-sm text-success" role="status">
+                  {mutationMessage}
+                </p>
+              )}
             </div>
 
             <div>
