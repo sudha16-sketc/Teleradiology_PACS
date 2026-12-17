@@ -414,6 +414,16 @@ describe('DICOM archive consistency', () => {
     expect(study.instanceCount).toBe(1);
     createdOrthancStudyIds.push(study.orthancStudyId as string);
 
+    const listedStudies = await hospitalAgent
+      .get(`/api/studies?search=${encodeURIComponent(studyUid)}`)
+      .expect(200);
+    expect(listedStudies.body.data).toHaveLength(1);
+    expect(listedStudies.body.data[0]).toMatchObject({
+      studyInstanceUid: studyUid,
+      seriesCount: 1,
+      instanceCount: 1,
+    });
+
     const qido = await fetch(
       `${orthancBaseUrl()}/dicom-web/studies?StudyInstanceUID=${encodeURIComponent(studyUid)}`,
       { headers: { ...orthancAuthHeader(), Accept: 'application/dicom+json' } },

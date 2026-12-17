@@ -19,6 +19,7 @@ import { FilterBar } from "@/components/ui/FilterBar";
 import type { FilterConfig } from "@/components/ui/FilterBar";
 import { useAppStore } from "@/lib/store";
 import { apiClient } from "@/lib/api-client";
+import { StudyImageCount } from "@/components/study/StudyImageCount";
 
 interface Radiologist {
   id: string;
@@ -373,8 +374,8 @@ export default function WorklistPage() {
   }
 
   const gridCols = isCoordinator
-    ? "grid-cols-[2rem_2rem_1fr_1.2fr_0.5fr_1fr_0.5fr_0.5fr_1fr_6rem]"
-    : "grid-cols-[2rem_1fr_1.2fr_0.5fr_1fr_0.5fr_0.5fr_1fr]";
+    ? "grid-cols-[2rem_2rem_1fr_1.2fr_0.5fr_0.6fr_1fr_0.5fr_0.5fr_1fr_6rem]"
+    : "grid-cols-[2rem_1fr_1.2fr_0.5fr_0.6fr_1fr_0.5fr_0.5fr_1fr]";
 
   return (
     <div className="flex flex-col gap-4">
@@ -455,7 +456,7 @@ export default function WorklistPage() {
         />
       ) : (
         <div className="overflow-x-auto">
-        <div className="min-w-[980px] rounded-md border border-border">
+        <div className="min-w-[1080px] rounded-md border border-border">
           <div className={`grid ${gridCols} gap-4 border-b border-border bg-surface-raised px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-text-muted`}>
             <div />
             {isCoordinator && (
@@ -472,6 +473,7 @@ export default function WorklistPage() {
             <div>Patient</div>
             <div>Study</div>
             <div>Mod.</div>
+            <div>Images</div>
             <div>Hospital</div>
             <div>TAT</div>
             <div>SLA</div>
@@ -529,6 +531,12 @@ export default function WorklistPage() {
               </div>
               <span className="font-mono text-xs text-text-muted">
                 {item.study.modality}
+              </span>
+              <span className="text-sm text-text-muted">
+                <StudyImageCount
+                  seriesCount={item.study.seriesCount}
+                  instanceCount={item.study.instanceCount}
+                />
               </span>
               <span className="text-sm text-text-muted">
                 {item.study.hospital?.name ?? "—"}

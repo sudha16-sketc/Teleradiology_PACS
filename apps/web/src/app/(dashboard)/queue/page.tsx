@@ -12,6 +12,7 @@ import { AcuityPulse } from "@/components/ui/AcuityPulse";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { SkeletonTable } from "@/components/ui/Skeleton";
+import { StudyImageCount } from "@/components/study/StudyImageCount";
 
 const PRIORITY_ORDER: Record<StudyPriority, number> = {
   STAT: 0,
@@ -114,12 +115,13 @@ export default function MyQueuePage() {
         />
       ) : (
         <div className="overflow-x-auto">
-        <div className="min-w-[900px] rounded-md border border-border">
-          <div className="grid grid-cols-[1fr_1fr_1.2fr_0.5fr_0.5fr_0.8fr_1fr] gap-4 border-b border-border bg-surface-raised px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-text-muted">
+        <div className="min-w-[980px] rounded-md border border-border">
+          <div className="grid grid-cols-[1fr_1fr_1.2fr_0.5fr_0.6fr_0.5fr_0.8fr_1fr] gap-4 border-b border-border bg-surface-raised px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-text-muted">
             <div>Patient</div>
             <div>Accession</div>
             <div>Study</div>
             <div>Modality</div>
+            <div>Images</div>
             <div>Priority</div>
             <div>Status</div>
             <div>Hospital</div>
@@ -129,7 +131,7 @@ export default function MyQueuePage() {
             <Link
               key={item.study.studyInstanceUid}
               href={`/reading/${item.study.studyInstanceUid}`}
-              className="grid grid-cols-[1fr_1fr_1.2fr_0.5fr_0.5fr_0.8fr_1fr] items-center gap-4 border-b border-border px-4 py-3 transition-colors hover:bg-surface-raised/50"
+              className="grid grid-cols-[1fr_1fr_1.2fr_0.5fr_0.6fr_0.5fr_0.8fr_1fr] items-center gap-4 border-b border-border px-4 py-3 transition-colors hover:bg-surface-raised/50"
             >
               <div className="flex items-center gap-2">
                 <AcuityPulse
@@ -148,6 +150,12 @@ export default function MyQueuePage() {
               </span>
               <span className="text-sm text-text-muted">
                 {item.study.modality}
+              </span>
+              <span className="text-sm text-text-muted">
+                <StudyImageCount
+                  seriesCount={item.study.seriesCount}
+                  instanceCount={item.study.instanceCount}
+                />
               </span>
               <div>
                 <PriorityBadge priority={item.study.priority} />

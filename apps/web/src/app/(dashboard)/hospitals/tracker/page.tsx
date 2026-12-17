@@ -12,6 +12,7 @@ import { SkeletonTable } from "@/components/ui/Skeleton";
 import { HospitalStudyTimeline } from "@/components/hospital/HospitalStudyTimeline";
 import { formatDateTime } from "@/lib/format";
 import { StudyHistoryDialog } from "@/components/hospital/StudyHistoryDialog";
+import { StudyImageCount } from "@/components/study/StudyImageCount";
 
 interface TimelineEvent {
   status: StudyStatus;
@@ -303,6 +304,14 @@ export default function HospitalTrackerPage() {
                 <span className="mt-1 text-sm text-text-muted">
                   {activeStudy.modality} · {activeStudy.bodyPart}
                 </span>
+                <span className="text-sm text-text-muted">
+                  Series / Images:{" "}
+                  <StudyImageCount
+                    seriesCount={activeStudy.seriesCount}
+                    instanceCount={activeStudy.instanceCount}
+                    showSeries
+                  />
+                </span>
                 <div className="mt-2 flex items-center gap-2">
                   <StatusBadge status={activeStudy.status} />
                 </div>
@@ -322,12 +331,13 @@ export default function HospitalTrackerPage() {
 
           <div className="rounded-md border border-border">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[840px] text-left text-sm">
+              <table className="w-full min-w-[920px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-border text-xs text-text-muted">
                     <th className="px-4 py-2.5 font-medium">Patient</th>
                     <th className="px-4 py-2.5 font-medium">Study</th>
                     <th className="px-4 py-2.5 font-medium">Modality</th>
+                    <th className="px-4 py-2.5 font-medium">Images</th>
                     <th className="px-4 py-2.5 font-medium">Status</th>
                     <th className="px-4 py-2.5 font-medium">Received</th>
                     <th className="px-4 py-2.5 font-medium">Last Updated</th>
@@ -348,6 +358,12 @@ export default function HospitalTrackerPage() {
                       </td>
                       <td className="px-4 py-2.5 text-text-muted">
                         {s.modality}
+                      </td>
+                      <td className="px-4 py-2.5 text-text-muted">
+                        <StudyImageCount
+                          seriesCount={s.seriesCount}
+                          instanceCount={s.instanceCount}
+                        />
                       </td>
                       <td className="px-4 py-2.5">
                         <StatusBadge status={s.status} />
@@ -378,7 +394,7 @@ export default function HospitalTrackerPage() {
                   {filtered.length === 0 && (
                     <tr>
                       <td
-                        colSpan={7}
+                        colSpan={8}
                         className="px-4 py-8 text-center text-text-muted"
                       >
                         No studies match your filters.

@@ -6,6 +6,7 @@ import { clsx } from "clsx";
 import type { Study } from "@axis/types";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PriorityBadge } from "@/components/ui/PriorityBadge";
+import { StudyImageCount } from "@/components/study/StudyImageCount";
 
 function CollapsibleSection({
   title,
@@ -93,8 +94,14 @@ export function StudyMetadataPanel({ study }: StudyMetadataPanelProps) {
           <FieldRow label="Referring" value={study.referringPhysician} />
           <FieldRow label="Subspecialty" value={study.subspecialty} />
           <FieldRow
-            label="Series / Instances"
-            value={`${study.seriesCount} / ${study.instanceCount}`}
+            label="Series / Images"
+            value={
+              <StudyImageCount
+                seriesCount={study.seriesCount}
+                instanceCount={study.instanceCount}
+                showSeries
+              />
+            }
           />
         </div>
       </CollapsibleSection>

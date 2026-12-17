@@ -12,6 +12,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { SkeletonTable } from "@/components/ui/Skeleton";
 import { apiClient } from "@/lib/api-client";
 import { StudyHistoryDialog } from "@/components/hospital/StudyHistoryDialog";
+import { StudyImageCount } from "@/components/study/StudyImageCount";
 
 interface StudiesEnvelope {
   data: Study[];
@@ -168,12 +169,13 @@ export default function HospitalPortalPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
+            <table className="w-full min-w-[800px] text-left text-sm">
               <thead>
                 <tr className="border-b border-border text-xs text-text-muted">
                   <th className="px-4 py-2.5 font-medium">Patient</th>
                   <th className="px-4 py-2.5 font-medium">Accession</th>
                   <th className="px-4 py-2.5 font-medium">Modality</th>
+                  <th className="px-4 py-2.5 font-medium">Images</th>
                   <th className="px-4 py-2.5 font-medium">Study</th>
                   <th className="px-4 py-2.5 font-medium">Status</th>
                   <th className="px-4 py-2.5 font-medium">Submitted</th>
@@ -193,6 +195,12 @@ export default function HospitalPortalPage() {
                       {s.accessionNumber}
                     </td>
                     <td className="px-4 py-2.5 text-text-muted">{s.modality}</td>
+                    <td className="px-4 py-2.5 text-text-muted">
+                      <StudyImageCount
+                        seriesCount={s.seriesCount}
+                        instanceCount={s.instanceCount}
+                      />
+                    </td>
                     <td className="px-4 py-2.5 text-text-muted">
                       {s.studyDescription || "—"}
                     </td>

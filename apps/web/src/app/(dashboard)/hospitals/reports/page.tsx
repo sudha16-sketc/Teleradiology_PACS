@@ -19,6 +19,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { SkeletonTable } from "@/components/ui/Skeleton";
+import { StudyImageCount } from "@/components/study/StudyImageCount";
 
 interface HospitalReportsEnvelope {
   data: Report[];
@@ -163,13 +164,14 @@ export default function HospitalReportsPage() {
       ) : (
         <div className="rounded-md border border-border">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[960px] text-left text-sm">
+            <table className="w-full min-w-[1040px] text-left text-sm">
               <thead>
                 <tr className="border-b border-border text-xs text-text-muted">
                   <th className="px-4 py-2.5 font-medium">Patient</th>
                   <th className="px-4 py-2.5 font-medium">Study</th>
                   <th className="px-4 py-2.5 font-medium">Accession</th>
                   <th className="px-4 py-2.5 font-medium">Modality</th>
+                  <th className="px-4 py-2.5 font-medium">Images</th>
                   <th className="px-4 py-2.5 font-medium">Status</th>
                   <th className="px-4 py-2.5 font-medium">Author</th>
                   <th className="px-4 py-2.5 font-medium">Signed Off</th>
@@ -193,6 +195,16 @@ export default function HospitalReportsPage() {
                     </td>
                     <td className="px-4 py-2.5 text-text-muted">
                       {r.study?.modality}
+                    </td>
+                    <td className="px-4 py-2.5 text-text-muted">
+                      {r.study ? (
+                        <StudyImageCount
+                          seriesCount={r.study.seriesCount}
+                          instanceCount={r.study.instanceCount}
+                        />
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td className="px-4 py-2.5">
                       <StatusBadge
