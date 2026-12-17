@@ -178,6 +178,18 @@ export function OHIFViewer({
           <ExternalLink size={15} />
         </button>
       )}
+      {!isDesktop() && availability?.state === "AVAILABLE" && (
+        <a
+          href={source}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="absolute right-3 top-3 z-20 rounded-md border border-border bg-surface-raised p-2 text-text-muted shadow-sm transition-colors hover:text-text-primary"
+          aria-label="Open viewer in a new tab"
+          title="Open viewer in a new tab"
+        >
+          <ExternalLink size={15} />
+        </a>
+      )}
       {popoutFailed && (
         <p
           role="alert"
