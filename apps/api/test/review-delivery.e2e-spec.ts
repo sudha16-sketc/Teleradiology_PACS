@@ -3,6 +3,7 @@ import { createTestApp } from './app-bootstrap.js';
 import { loginAgent, USERS, prisma } from './helpers.js';
 import type { INestApplication } from '@nestjs/common';
 import { StudyStatus } from '@prisma/client';
+import AdmZip from 'adm-zip';
 
 let app: INestApplication;
 let server: any;
@@ -455,6 +456,9 @@ describe('Phase 5 — Review & Hospital Delivery', () => {
       await cghAgent
         .get(`/api/reports/hospital/${s.studyInstanceUid}/pdf`)
         .expect(404);
+      await cghAgent
+        .get(`/api/reports/hospital/${s.studyInstanceUid}/docx`)
+        .expect(404);
 
       await managerAgent.post(`/api/studies/${s.studyInstanceUid}/deliver`).send({}).expect(201);
       const after = await cghAgent.get(`/api/reports/${s.studyInstanceUid}`);
@@ -496,6 +500,32 @@ describe('Phase 5 — Review & Hospital Delivery', () => {
       expect(pdfText).toContain(token);
       expect(pdfText).toContain(`${token}-impression`);
 
+      const docx = await cghAgent
+        .get(`/api/reports/hospital/${s.studyInstanceUid}/docx`)
+        .buffer(true)
+        .parse((response: any, callback: (error: Error | null, body?: Buffer) => void) => {
+          const chunks: Buffer[] = [];
+          response.on('data', (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
+          response.on('end', () => callback(null, Buffer.concat(chunks)));
+        })
+        .expect(200)
+        .expect(
+          'Content-Type',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        );
+      const docxArchive = new AdmZip(docx.body);
+      const documentXml = docxArchive
+        .getEntry('word/document.xml')!
+        .getData()
+        .toString('utf8');
+      expect(documentXml).toContain(token);
+      expect(documentXml).toContain(`${token}-impression`);
+      expect(documentXml).toContain('Phase5 clinical history');
+      expect(documentXml).toContain('Phase5 Patient');
+      await mmcAgent
+        .get(`/api/reports/hospital/${s.studyInstanceUid}/docx`)
+        .expect(403);
+
       await cleanupStudy(s.id, s.patientId);
     });
 
@@ -514,6 +544,9 @@ describe('Phase 5 — Review & Hospital Delivery', () => {
       ).not.toContain(s.studyInstanceUid);
       await cghAgent
         .get(`/api/reports/hospital/${s.studyInstanceUid}/pdf`)
+        .expect(403);
+      await cghAgent
+        .get(`/api/reports/hospital/${s.studyInstanceUid}/docx`)
         .expect(403);
       await cleanupStudy(s.id, s.patientId);
     });

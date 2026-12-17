@@ -63,10 +63,14 @@ export default function HospitalReportsPage() {
     );
   }, [search, reports]);
 
-  const downloadPdf = (studyUid: string, accessionNumber: string) => {
+  const downloadReport = (
+    studyUid: string,
+    accessionNumber: string,
+    format: "pdf" | "docx",
+  ) => {
     const a = document.createElement("a");
-    a.href = apiUrl(`/reports/hospital/${studyUid}/pdf`);
-    a.download = `report-${accessionNumber}.pdf`;
+    a.href = apiUrl(`/reports/hospital/${encodeURIComponent(studyUid)}/${format}`);
+    a.download = `report-${accessionNumber}.${format}`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -207,9 +211,10 @@ export default function HospitalReportsPage() {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           onClick={() =>
-                            downloadPdf(
+                            downloadReport(
                               r.study?.studyInstanceUid ?? "",
                               r.study?.accessionNumber ?? "",
+                              "pdf",
                             )
                           }
                           className={clsx(
@@ -218,6 +223,19 @@ export default function HospitalReportsPage() {
                         >
                           <Download size={12} />
                           PDF
+                        </button>
+                        <button
+                          onClick={() =>
+                            downloadReport(
+                              r.study?.studyInstanceUid ?? "",
+                              r.study?.accessionNumber ?? "",
+                              "docx",
+                            )
+                          }
+                          className="flex items-center gap-1 rounded bg-accent/10 px-2 py-1 text-xs font-medium text-accent hover:bg-accent/20"
+                        >
+                          <Download size={12} />
+                          DOCX
                         </button>
                         {/*
                           Print is offered alongside the PDF, not instead of it.

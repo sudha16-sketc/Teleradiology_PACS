@@ -124,6 +124,16 @@ export class ReportsController {
     await this.reportsService.hospitalPdf(studyUid, user, res);
   }
 
+  @Get('hospital/:studyUid/docx')
+  @Roles('HOSPITAL', 'MANAGER', 'ADMIN')
+  async hospitalDocx(
+    @Param('studyUid') studyUid: string,
+    @CurrentUser() user: RequestUser,
+    @Res() res: Response,
+  ) {
+    await this.reportsService.hospitalDocx(studyUid, user, res);
+  }
+
   @Get(':studyUid/versions')
   @Roles('RADIOLOGIST', 'MANAGER', 'ADMIN', 'HOSPITAL')
   versions(

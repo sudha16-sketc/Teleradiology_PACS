@@ -24,6 +24,7 @@ import type { AuditAction, AuditResource } from '@axis/types';
 import type { Response } from 'express';
 import type { UserRole } from '@prisma/client';
 import { Prisma, ReportStatus, StudyStatus } from '@prisma/client';
+import AdmZip from 'adm-zip';
 
 export type { ReportContent } from '../common/reports/report-content.js';
 export { contentHash } from '../common/reports/report-content.js';
@@ -59,6 +60,28 @@ interface Actor {
   role: UserRole;
   hospitalId?: string;
   displayName?: string;
+}
+
+function escapeXml(value: string): string {
+  const validXml = Array.from(value)
+    .filter((character) => {
+      const codePoint = character.codePointAt(0) ?? 0;
+      return (
+        codePoint === 0x09 ||
+        codePoint === 0x0a ||
+        codePoint === 0x0d ||
+        (codePoint >= 0x20 && codePoint <= 0xd7ff) ||
+        (codePoint >= 0xe000 && codePoint <= 0xfffd) ||
+        (codePoint >= 0x10000 && codePoint <= 0x10ffff)
+      );
+    })
+    .join('');
+  return validXml
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
 }
 
 @Injectable()
@@ -965,6 +988,35 @@ export class ReportsService {
   }
 
   async hospitalPdf(studyUid: string, user: Actor, res: Response) {
+    const { study, report, company } = await this.hospitalExportData(studyUid, user);
+    const pdf = this.buildPdf({ study, report, company });
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="report-${study.accessionNumber}.pdf"`);
+    res.setHeader('Content-Length', Buffer.byteLength(pdf));
+    res.send(Buffer.from(pdf, 'binary'));
+  }
+
+  async hospitalDocx(studyUid: string, user: Actor, res: Response) {
+    const { study, report, company } = await this.hospitalExportData(studyUid, user);
+    const docx = this.buildDocx({ study, report, company });
+    const safeAccession = String(study.accessionNumber).replace(/[^A-Za-z0-9._-]/g, '_');
+
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    );
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="report-${safeAccession}.docx"`,
+    );
+    res.setHeader('Content-Length', docx.length);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(docx);
+  }
+
+  private async hospitalExportData(studyUid: string, user: Actor) {
     const uid = await resolveStudyUid(this.prisma, studyUid);
     const study = await this.prisma.study.findUnique({
       where: { studyInstanceUid: uid },
@@ -992,12 +1044,121 @@ export class ReportsService {
     const company = await this.prisma.companySettings.findUnique({
       where: { id: 'default' },
     });
-    const pdf = this.buildPdf({ study, report, company });
+    return { study, report, company };
+  }
 
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="report-${study.accessionNumber}.pdf"`);
-    res.setHeader('Content-Length', Buffer.byteLength(pdf));
-    res.send(Buffer.from(pdf, 'binary'));
+  private buildDocx(opts: { study: any; report: any; company?: any }): Buffer {
+    const { study, report, company } = opts;
+    const paragraphs: string[] = [];
+
+    const addParagraph = (text: string, options: { bold?: boolean; size?: number } = {}) => {
+      const runProperties = [
+        options.bold ? '<w:b/>' : '',
+        options.size ? `<w:sz w:val="${options.size}"/>` : '',
+      ].join('');
+      const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+      for (const line of lines) {
+        paragraphs.push(
+          `<w:p><w:r>${runProperties ? `<w:rPr>${runProperties}</w:rPr>` : ''}<w:t xml:space="preserve">${escapeXml(line)}</w:t></w:r></w:p>`,
+        );
+      }
+    };
+    const addHeading = (text: string) => {
+      paragraphs.push(
+        `<w:p><w:pPr><w:spacing w:before="240" w:after="80"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="24"/></w:rPr><w:t>${escapeXml(text)}</w:t></w:r></w:p>`,
+      );
+    };
+    const addField = (label: string, value: unknown) => {
+      paragraphs.push(
+        `<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>${escapeXml(label)}: </w:t></w:r><w:r><w:t xml:space="preserve">${escapeXml(value == null ? '' : String(value))}</w:t></w:r></w:p>`,
+      );
+    };
+
+    addParagraph('AXIS RADIOLOGY - FINAL RADIOLOGY REPORT', { bold: true, size: 32 });
+    addParagraph('');
+    addHeading('Study');
+    addField('Accession Number', study.accessionNumber);
+    addField('Study UID', study.studyInstanceUid);
+    addField('Study Date', study.studyDate ? new Date(study.studyDate).toISOString().slice(0, 10) : '');
+    addField('Modality', study.modality);
+    addField('Body Part', study.bodyPart);
+    addField('Study Description', study.studyDescription);
+    addField('Referring Physician', study.referringPhysician);
+    addField('Hospital', study.hospital?.name);
+
+    addHeading('Patient');
+    addField('Name', study.patient?.displayName);
+    addField('Patient ID', study.patient?.patientId);
+    addField('Date of Birth', study.patient?.dateOfBirth ? new Date(study.patient.dateOfBirth).toISOString().slice(0, 10) : '');
+    addField('Gender', study.patient?.gender);
+
+    addHeading('Clinical History');
+    addParagraph(report.clinicalHistory || study.clinicalHistory || 'N/A');
+    addHeading('Technique');
+    addParagraph(report.technique || 'N/A');
+    addHeading('Comparison');
+    addParagraph(report.comparison || 'N/A');
+    const reportBody = htmlToPlainText(report.contentHtml);
+    if (reportBody) {
+      addHeading('Report Body');
+      addParagraph(reportBody);
+    } else {
+      addHeading('Findings');
+      addParagraph(report.findings || 'N/A');
+      addHeading('Impression');
+      addParagraph(report.impression || 'N/A');
+      if (report.recommendations) {
+        addHeading('Recommendations');
+        addParagraph(report.recommendations);
+      }
+    }
+    if (report.criticalFinding) {
+      addParagraph('CRITICAL FINDING - ACTION REQUIRED', { bold: true });
+    }
+
+    addHeading('Report Details');
+    addField('Radiologist', report.author?.displayName);
+    addField('License Number', report.author?.licenseNumber);
+    addField('Report Status', report.status);
+    addField('Signed Off By', report.signedOffBy);
+    addField('Report Date', report.signedOffAt ? new Date(report.signedOffAt).toISOString() : '');
+    addField('Report Version', report.version);
+    addField('Report ID', report.id);
+    addField('Content Hash', report.contentHash);
+    addHeading('Report Footer');
+    addField('Company', company?.name || study.hospital?.name || '[Company name not configured]');
+    addField('Phone', company?.phone || '[Company phone not configured]');
+    addField('Email', company?.email || '[Company email not configured]');
+    addField('About', company?.description || '[Company description not configured]');
+    addParagraph(company?.disclaimer || '[Report disclaimer not configured - contact your administrator]');
+
+    const documentXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraphs.join('')}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>`;
+    const archive = new AdmZip();
+    archive.addFile(
+      '[Content_Types].xml',
+      Buffer.from(
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+          '<Default Extension="xml" ContentType="application/xml"/>' +
+          '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+          '</Types>',
+        'utf8',
+      ),
+    );
+    archive.addFile(
+      '_rels/.rels',
+      Buffer.from(
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+          '</Relationships>',
+        'utf8',
+      ),
+    );
+    archive.addFile('word/document.xml', Buffer.from(documentXml, 'utf8'));
+    return archive.toBuffer();
   }
 
   private escapePdfText(text: string): string {
