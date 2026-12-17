@@ -6,6 +6,8 @@ export type AuditAction =
   | 'STUDY_ASSIGNED'
   | 'STUDY_STATUS_CHANGED'
   | 'REPORT_VIEWED'
+  | 'REPORT_SHARE_CREATED'
+  | 'REPORT_SHARE_REVOKED'
   | 'REPORT_CREATED'
   | 'REPORT_EDITED'
   | 'REPORT_TEMPLATE_CREATED'
@@ -98,7 +100,8 @@ export type AuditResource =
   | 'RETENTION_NOTIFICATION'
   | 'RETENTION_ARCHIVE'
   | 'LEGAL_HOLD'
-  | 'MANUAL_DELETION';
+  | 'MANUAL_DELETION'
+  | 'REPORT_SHARE';
 
 export interface AuditLogEntry {
   id: string;

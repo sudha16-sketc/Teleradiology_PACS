@@ -1,5 +1,6 @@
 import {
   Controller,
+  Delete,
   Get,
   Patch,
   Post,
@@ -7,9 +8,11 @@ import {
   Body,
   Res,
   Query,
+  Headers,
 } from '@nestjs/common';
 import { ReportsService } from './reports.service.js';
 import { ListReportsQueryDto } from './dto/reports.dto.js';
+import { CreateReportShareDto } from './dto/create-report-share.dto.js';
 import {
   IsOptional,
   IsString,
@@ -17,7 +20,7 @@ import {
   IsIn,
   IsNotEmpty,
 } from 'class-validator';
-import { Roles, CurrentUser } from '../auth/auth.decorators.js';
+import { Roles, CurrentUser, Public } from '../auth/auth.decorators.js';
 import type { Response } from 'express';
 import type { UserRole } from '@prisma/client';
 
@@ -96,10 +99,51 @@ interface RequestUser {
 export class ReportsController {
   constructor(private readonly reportsService: ReportsService) {}
 
+  @Get('shared')
+  @Public()
+  sharedReport(
+    @Headers('x-report-share-token') token: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    res.setHeader('Cache-Control', 'no-store, private');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    return this.reportsService.getSharedReport(token);
+  }
+
   @Get()
   @Roles('RADIOLOGIST', 'MANAGER', 'ADMIN', 'HOSPITAL')
   list(@Query() dto: ListReportsQueryDto, @CurrentUser() user: RequestUser) {
     return this.reportsService.list(user, dto);
+  }
+
+  @Get(':studyUid/share-links')
+  @Roles('HOSPITAL', 'MANAGER', 'ADMIN')
+  shareLinks(
+    @Param('studyUid') studyUid: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.reportsService.listShareLinks(studyUid, user);
+  }
+
+  @Post(':studyUid/share-links')
+  @Roles('HOSPITAL', 'MANAGER', 'ADMIN')
+  createShareLink(
+    @Param('studyUid') studyUid: string,
+    @Body() dto: CreateReportShareDto,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.reportsService.createShareLink(studyUid, dto, user);
+  }
+
+  @Delete(':studyUid/share-links/:linkId')
+  @Roles('HOSPITAL', 'MANAGER', 'ADMIN')
+  revokeShareLink(
+    @Param('studyUid') studyUid: string,
+    @Param('linkId') linkId: string,
+    @CurrentUser() user: RequestUser,
+  ) {
+    return this.reportsService.revokeShareLink(studyUid, linkId, user);
   }
 
   @Get('hospital')

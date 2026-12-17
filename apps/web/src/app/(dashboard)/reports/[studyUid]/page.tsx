@@ -8,6 +8,7 @@ import { ReportEditor } from "@/components/report/ReportEditor";
 import { ReportCreationOptions } from "@/components/report/ReportCreationOptions";
 import { ReportPreview } from "@/components/report/ReportPreview";
 import { ReportSidebar } from "@/components/report/ReportSidebar";
+import { ReportShareLinks } from "@/components/report/ReportShareLinks";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -88,6 +89,7 @@ export default function ReportEditorPage() {
         assignedRadiologist={study.assignedRadiologist?.displayName ?? "—"}
         studyInstanceUid={studyUid}
       />
+      {!isRadiologist && report && <ReportShareLinks studyUid={studyUid} />}
     </aside>
   );
 

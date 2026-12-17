@@ -36,7 +36,8 @@ model User {
   changeRequestsReviewed  ChangeRequest[]  @relation("ChangeRequestReviewedBy")
   notifications           Notification[]   @relation("NotificationRecipient")
   authoredReports         Report[]         @relation("ReportAuthor")
-  createdTemplates        ReportTemplate[] @relation("TemplateCreator")
+  createdReportShareLinks ReportShareLink[]      @relation("ReportShareCreator")
+  createdTemplates        ReportTemplate[]       @relation("TemplateCreator")
   reportImages            ReportImage[]    @relation("ReportImageUploader")
   historyAttachments      StudyHistoryAttachment[] @relation("StudyHistoryAttachmentUploader")
   reportVersions          ReportVersion[]  @relation("VersionAuthor")
@@ -266,10 +267,28 @@ model Report {
   author                        User              @relation("ReportAuthor", fields: [authorId], references: [id])
   study                         Study             @relation(fields: [studyId], references: [id])
   versions                      ReportVersion[]
+  shareLinks                    ReportShareLink[]
 
   @@unique([studyId, version])
   @@index([studyId])
   @@index([status])
+}
+
+model ReportShareLink {
+  id             String   @id @default(cuid())
+  tokenHash      String   @unique
+  reportId       String
+  createdById    String
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  accessCount    Int      @default(0)
+  lastAccessedAt DateTime?
+  createdAt      DateTime @default(now())
+  report         Report   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  createdBy      User     @relation("ReportShareCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([reportId, createdAt])
+  @@index([expiresAt])
 }
 
 model ReportVersion {
@@ -868,6 +887,8 @@ enum AuditAction {
   STUDY_ASSIGNED
   STUDY_STATUS_CHANGED
   REPORT_VIEWED
+  REPORT_SHARE_CREATED
+  REPORT_SHARE_REVOKED
   REPORT_CREATED
   REPORT_EDITED
   REPORT_TEMPLATE_CREATED
@@ -962,6 +983,7 @@ enum AuditResource {
   RETENTION_ARCHIVE
   LEGAL_HOLD
   MANUAL_DELETION
+  REPORT_SHARE
 }
 
 enum ManualDeletionArchiveStatus {

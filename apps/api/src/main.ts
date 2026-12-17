@@ -54,6 +54,7 @@ async function bootstrap() {
   const rl = (name: string, windowMs: number, max: number, keyFn?: (req: import('express').Request) => string) =>
     rateLimit({ windowMs, max, name, keyFn });
   app.use('/api/auth/register', rl('register', 60 * 60 * 1000, 20));
+  app.use('/api/reports/shared', rl('report_share_access', 60 * 1000, 60));
   app.use('/api/dicom/ingest', rl('dicom_upload', 60 * 1000, 20));
   app.use('/api/dicom/ingest', limitUploadBody);
   app.use('/api/dicom/reingest', rl('dicom_reingest', 60 * 1000, 10));

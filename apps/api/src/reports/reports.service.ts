@@ -12,6 +12,7 @@ import { ReviewsService, HOSPITAL_VISIBLE_STATES } from '../reviews/reviews.serv
 import { StudiesService, ALLOWED_TRANSITIONS, TRANSITION_ACTORS } from '../studies/studies.service.js';
 import { resolveStudyUid } from '../studies/study-identifier.js';
 import { assertSuccessfulDelivery } from '../common/visibility/hospital-delivery.js';
+import { runSerializable } from '../common/db/serializable.js';
 import { totalTatMinutes } from '../sla/tat.js';
 import { CorrectionsService } from '../corrections/corrections.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -26,6 +27,7 @@ import type { Response } from 'express';
 import type { UserRole } from '@prisma/client';
 import { Prisma, ReportStatus, StudyStatus } from '@prisma/client';
 import AdmZip from 'adm-zip';
+import { createHash, randomBytes } from 'crypto';
 
 export type { ReportContent } from '../common/reports/report-content.js';
 export { contentHash } from '../common/reports/report-content.js';
@@ -88,6 +90,7 @@ function escapeXml(value: string): string {
 @Injectable()
 export class ReportsService {
   private readonly logger = new Logger(ReportsService.name);
+  private readonly maxActiveShareLinksPerReport = 5;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -327,6 +330,272 @@ export class ReportsService {
         totalPages: Math.ceil(total / pageSize),
       },
     };
+  }
+
+  async createShareLink(
+    studyUid: string,
+    options: { expiresInHours?: number },
+    actor: Actor,
+  ) {
+    const study = await this.getStudy(studyUid);
+    this.assertCanAccessStudy(actor, study, true);
+    this.assertHospitalReportVisibility(study, actor);
+    const report = await this.getShareableReport(study);
+    const token = randomBytes(32).toString('hex');
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    let link: { id: string; expiresAt: Date; createdAt: Date };
+    try {
+      link = await runSerializable(this.prisma, async (tx) => {
+        const now = new Date();
+        const activeCount = await tx.reportShareLink.count({
+          where: {
+            reportId: report.id,
+            revokedAt: null,
+            expiresAt: { gt: now },
+          },
+        });
+        if (activeCount >= this.maxActiveShareLinksPerReport) {
+          throw new ConflictException(
+            'This report already has the maximum number of active share links. Revoke an existing link before creating another.',
+          );
+        }
+
+        const expiresAt = new Date(
+          now.getTime() + (options.expiresInHours ?? 24) * 60 * 60 * 1000,
+        );
+        const created = await tx.reportShareLink.create({
+          data: {
+            tokenHash,
+            reportId: report.id,
+            createdById: actor.id,
+            expiresAt,
+          },
+          select: { id: true, expiresAt: true, createdAt: true },
+        });
+        await this.audit.createTx(tx, {
+          actorId: actor.id,
+          actorName: actor.displayName ?? actor.role,
+          actorRole: actor.role,
+          action: 'REPORT_SHARE_CREATED',
+          resource: 'REPORT_SHARE',
+          resourceId: created.id,
+          metadata: {
+            expiresAt: expiresAt.toISOString(),
+            reportVersion: report.version,
+          },
+        });
+        return created;
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2034'
+      ) {
+        throw new ConflictException(
+          'A share link was created concurrently. Refresh and try again.',
+        );
+      }
+      throw error;
+    }
+
+    return {
+      data: {
+        ...link,
+        token,
+      },
+    };
+  }
+
+  async listShareLinks(studyUid: string, actor: Actor) {
+    const study = await this.getStudy(studyUid);
+    this.assertCanAccessStudy(actor, study, true);
+    this.assertHospitalReportVisibility(study, actor);
+
+    const [links, latestReport] = await Promise.all([
+      this.prisma.reportShareLink.findMany({
+        where: { report: { studyId: study.id } },
+        select: {
+          id: true,
+          createdAt: true,
+          expiresAt: true,
+          revokedAt: true,
+          accessCount: true,
+          lastAccessedAt: true,
+          report: { select: { id: true, version: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 25,
+      }),
+      this.prisma.report.findFirst({
+        where: { studyId: study.id },
+        orderBy: { version: 'desc' },
+        select: { id: true },
+      }),
+    ]);
+    return {
+      data: links.map(({ report, ...link }) => ({
+        ...link,
+        report: { version: report.version },
+        isCurrentReport: report.id === latestReport?.id,
+      })),
+    };
+  }
+
+  async revokeShareLink(studyUid: string, linkId: string, actor: Actor) {
+    const study = await this.getStudy(studyUid);
+    this.assertCanAccessStudy(actor, study, true);
+    this.assertHospitalReportVisibility(study, actor);
+    const existing = await this.prisma.reportShareLink.findFirst({
+      where: { id: linkId, report: { studyId: study.id } },
+      select: { id: true, revokedAt: true, report: { select: { version: true } } },
+    });
+    if (!existing) throw new NotFoundException('Share link not found');
+    if (existing.revokedAt) return { data: existing };
+
+    const revokedAt = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      const result = await tx.reportShareLink.updateMany({
+        where: { id: existing.id, revokedAt: null },
+        data: { revokedAt },
+      });
+      if (result.count !== 1) {
+        throw new ConflictException('Share link was revoked concurrently');
+      }
+      await this.audit.createTx(tx, {
+        actorId: actor.id,
+        actorName: actor.displayName ?? actor.role,
+        actorRole: actor.role,
+        action: 'REPORT_SHARE_REVOKED',
+        resource: 'REPORT_SHARE',
+        resourceId: existing.id,
+        metadata: { reportVersion: existing.report.version },
+      });
+    });
+    return { data: { ...existing, revokedAt } };
+  }
+
+  async getSharedReport(token: string | undefined) {
+    if (!token || !/^[a-f0-9]{64}$/i.test(token)) {
+      throw new NotFoundException('Shared report is unavailable');
+    }
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    return runSerializable(this.prisma, async (tx) => {
+      const link = await tx.reportShareLink.findUnique({
+        where: { tokenHash },
+        include: {
+          report: {
+            include: {
+              author: { select: { displayName: true } },
+              study: {
+                select: {
+                  id: true,
+                  hospitalId: true,
+                  status: true,
+                  studyDate: true,
+                  modality: true,
+                  bodyPart: true,
+                  studyDescription: true,
+                  hospital: { select: { name: true } },
+                },
+              },
+            },
+          },
+        },
+      });
+      const now = new Date();
+      if (!link || link.revokedAt || link.expiresAt <= now) {
+        throw new NotFoundException('Shared report is unavailable');
+      }
+
+      const report = link.report;
+      const study = report.study;
+      const latestReport = await tx.report.findFirst({
+        where: { studyId: study.id },
+        orderBy: { version: 'desc' },
+        select: { id: true },
+      });
+      if (
+        latestReport?.id !== report.id ||
+        ![ReportStatus.SIGNED, ReportStatus.MANAGER_APPROVED].includes(report.status) ||
+        !HOSPITAL_VISIBLE_STATES.includes(study.status)
+      ) {
+        throw new NotFoundException('Shared report is unavailable');
+      }
+
+      const delivered = await tx.deliveryAttempt.findFirst({
+        where: {
+          studyId: study.id,
+          reportId: report.id,
+          hospitalId: study.hospitalId,
+          status: 'COMPLETED',
+        },
+        select: { id: true },
+      });
+      if (!delivered) {
+        throw new NotFoundException('Shared report is unavailable');
+      }
+
+      const accessedAt = new Date();
+      if (link.expiresAt <= accessedAt) {
+        throw new NotFoundException('Shared report is unavailable');
+      }
+      const access = await tx.reportShareLink.updateMany({
+        where: {
+          id: link.id,
+          revokedAt: null,
+          expiresAt: { gt: accessedAt },
+        },
+        data: { accessCount: { increment: 1 }, lastAccessedAt: accessedAt },
+      });
+      if (access.count !== 1) {
+        throw new NotFoundException('Shared report is unavailable');
+      }
+
+      return {
+        data: {
+          expiresAt: link.expiresAt,
+          study: {
+            studyDate: study.studyDate,
+            modality: study.modality,
+            bodyPart: study.bodyPart,
+            studyDescription: study.studyDescription,
+            hospitalName: study.hospital.name,
+          },
+          report: {
+            version: report.version,
+            signedOffAt: report.signedOffAt,
+            authorName: report.author.displayName,
+            clinicalHistory: report.clinicalHistory,
+            technique: report.technique,
+            comparison: report.comparison,
+            findings: report.findings,
+            impression: report.impression,
+            recommendations: report.recommendations,
+            criticalFinding: report.criticalFinding,
+            reportBody: htmlToPlainText(sanitizeReportHtml(report.contentHtml ?? '')),
+          },
+        },
+      };
+    });
+  }
+
+  private async getShareableReport(study: {
+    id: string;
+    hospitalId: string;
+    status: StudyStatus;
+  }) {
+    if (!HOSPITAL_VISIBLE_STATES.includes(study.status)) {
+      throw new ForbiddenException('The final report has not been delivered.');
+    }
+    const report = await this.getLatestReport(study.id);
+    if (
+      !report ||
+      ![ReportStatus.SIGNED, ReportStatus.MANAGER_APPROVED].includes(report.status)
+    ) {
+      throw new ConflictException('A finalized report is required to create a share link.');
+    }
+    await assertSuccessfulDelivery(this.prisma, study.id, study.hospitalId, report.id);
+    return report;
   }
 
   async getByStudy(studyUid: string, user?: Actor) {

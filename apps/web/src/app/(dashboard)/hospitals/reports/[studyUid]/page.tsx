@@ -10,6 +10,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { formatDateTime } from "@/lib/format";
 import { StudyTAT } from "@/components/study/StudyTAT";
+import { ReportShareLinks } from "@/components/report/ReportShareLinks";
 
 interface StudyEnvelope {
   data: Study;
@@ -228,6 +229,8 @@ export default function HospitalReportDetailPage() {
               </div>
             </div>
           )}
+
+          {report && <ReportShareLinks studyUid={studyUid} />}
 
           {/* Hospital review/accept actions */}
           {(canReview || canAccept || isFinalized) && (
