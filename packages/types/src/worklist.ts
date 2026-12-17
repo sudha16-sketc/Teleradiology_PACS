@@ -5,7 +5,7 @@ export interface WorklistItem {
   assignedAt?: string;
   startedAt?: string;
   completedAt?: string;
-  tatMinutes?: number;
+  tatMinutes?: number | null;
   slaRemaining?: number;
 }
 

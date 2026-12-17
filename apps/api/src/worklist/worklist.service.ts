@@ -11,6 +11,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { runSerializable } from '../common/db/serializable.js';
 import { StudyStatus, UserRole } from '@prisma/client';
+import { totalTatMinutes } from '../sla/tat.js';
 
 /**
  * States in which an already-active reading/reporting workflow has begun.
@@ -122,7 +123,10 @@ export class WorklistService {
     ]);
 
     return {
-      data: items,
+      data: items.map((item) => ({
+        ...item,
+        tatMinutes: totalTatMinutes(item.study),
+      })),
       pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
     };
   }
@@ -163,6 +167,7 @@ export class WorklistService {
         assignedAt: s.assignedAt,
         startedAt: s.reportingStartedAt,
         completedAt: s.completedAt,
+        tatMinutes: totalTatMinutes(s),
         assignedRadiologistId: s.assignedRadiologistId,
       }));
 
@@ -194,6 +199,7 @@ export class WorklistService {
         assignedAt: s.assignedAt,
         startedAt: s.reportingStartedAt,
         completedAt: s.completedAt,
+        tatMinutes: totalTatMinutes(s),
         assignedRadiologistId: s.assignedRadiologistId,
       }));
 
@@ -234,6 +240,7 @@ export class WorklistService {
       assignedAt: s.assignedAt,
       startedAt: s.reportingStartedAt,
       completedAt: s.completedAt,
+      tatMinutes: totalTatMinutes(s),
       assignedRadiologistId: s.assignedRadiologistId,
     }));
 

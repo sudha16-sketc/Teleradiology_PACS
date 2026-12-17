@@ -20,6 +20,7 @@ import type { FilterConfig } from "@/components/ui/FilterBar";
 import { useAppStore } from "@/lib/store";
 import { apiClient } from "@/lib/api-client";
 import { StudyImageCount } from "@/components/study/StudyImageCount";
+import { StudyTAT } from "@/components/study/StudyTAT";
 
 interface Radiologist {
   id: string;
@@ -85,13 +86,6 @@ const PRIORITY_ORDER: Record<StudyPriority, number> = {
 };
 
 const MAX_DELETE_BATCH = 50;
-
-function formatTAT(minutes: number | null | undefined): string {
-  if (!minutes || minutes === 0) return "—";
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
-}
 
 function formatSLA(minutes: number | null | undefined): string {
   if (minutes === undefined || minutes === null) return "—";
@@ -475,7 +469,7 @@ export default function WorklistPage() {
             <div>Mod.</div>
             <div>Images</div>
             <div>Hospital</div>
-            <div>TAT</div>
+            <div>Total TAT</div>
             <div>SLA</div>
             <div>Status</div>
             {isCoordinator && <div>Action</div>}
@@ -545,7 +539,7 @@ export default function WorklistPage() {
                 {item.study.hospital?.name ?? "—"}
               </span>
               <span className="font-mono text-xs text-text-muted">
-                {formatTAT(item.tatMinutes)}
+                <StudyTAT minutes={item.tatMinutes} />
               </span>
               <span
                 className={clsx(

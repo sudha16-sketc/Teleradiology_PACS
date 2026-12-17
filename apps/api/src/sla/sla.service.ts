@@ -3,7 +3,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { SlaPriority, AuditAction, AuditResource } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import type { OperationalOverview, SlaBreachItem, StudySlaComputation } from '@axis/types';
-import { minutesBetween } from './tat.js';
+import { minutesBetween, totalTatMinutes } from './tat.js';
 
 /**
  * Fallback SLA thresholds (minutes) applied when no SlaConfig row exists for a
@@ -96,7 +96,7 @@ export class SlaService {
       reportingMinutes: minutesBetween(study.assignedAt, study.signedOffAt),
       reviewMinutes: minutesBetween(study.signedOffAt, study.managerApprovedAt),
       deliveryMinutes: minutesBetween(study.managerApprovedAt, study.deliveredAt),
-      totalMinutes: minutesBetween(start, study.completedAt),
+      totalMinutes: totalTatMinutes(study),
     };
   }
 

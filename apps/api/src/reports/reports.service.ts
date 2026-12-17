@@ -12,6 +12,7 @@ import { ReviewsService, HOSPITAL_VISIBLE_STATES } from '../reviews/reviews.serv
 import { StudiesService, ALLOWED_TRANSITIONS, TRANSITION_ACTORS } from '../studies/studies.service.js';
 import { resolveStudyUid } from '../studies/study-identifier.js';
 import { assertSuccessfulDelivery } from '../common/visibility/hospital-delivery.js';
+import { totalTatMinutes } from '../sla/tat.js';
 import { CorrectionsService } from '../corrections/corrections.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { htmlToPlainText, sanitizeReportHtml } from '../common/html.js';
@@ -260,7 +261,13 @@ export class ReportsService {
       }),
     ]);
     return {
-      data: reports,
+      data: reports.map((report) => ({
+        ...report,
+        study: {
+          ...report.study,
+          tatMinutes: totalTatMinutes(report.study),
+        },
+      })),
       pagination: {
         page,
         pageSize,
@@ -306,7 +313,13 @@ export class ReportsService {
       }),
     ]);
     return {
-      data: reports,
+      data: reports.map((report) => ({
+        ...report,
+        study: {
+          ...report.study,
+          tatMinutes: totalTatMinutes(report.study),
+        },
+      })),
       pagination: {
         page,
         pageSize,

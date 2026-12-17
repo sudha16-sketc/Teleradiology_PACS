@@ -20,6 +20,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { SkeletonTable } from "@/components/ui/Skeleton";
 import { StudyImageCount } from "@/components/study/StudyImageCount";
+import { StudyTAT } from "@/components/study/StudyTAT";
 
 interface HospitalReportsEnvelope {
   data: Report[];
@@ -188,6 +189,9 @@ export default function HospitalReportsPage() {
                       <div>{r.study?.patient?.displayName ?? "—"}</div>
                       <div className="text-xs font-normal text-text-muted">
                         Gender: {r.study?.patient?.gender ?? "—"}
+                      </div>
+                      <div className="text-xs font-normal text-text-muted">
+                        <StudyTAT minutes={r.study?.tatMinutes} label />
                       </div>
                     </td>
                     <td className="px-4 py-2.5 text-text-muted">

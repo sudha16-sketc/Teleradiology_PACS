@@ -15,6 +15,7 @@ import { UpdateStudyStatusDto } from './dto/update-study-status.dto.js';
 import { CreateStudyDto } from './dto/create-study.dto.js';
 import { StudyStatus, UserRole } from '@prisma/client';
 import { randomUUID } from 'crypto';
+import { totalTatMinutes } from '../sla/tat.js';
 
 export const ALLOWED_TRANSITIONS: Record<StudyStatus, StudyStatus[]> = {
   HOSPITAL_SUBMITTED: ['RECEIVING', 'CANCELLED'],
@@ -109,7 +110,10 @@ export class StudiesService {
     ]);
 
     return {
-      data,
+      data: data.map((study) => ({
+        ...study,
+        tatMinutes: totalTatMinutes(study),
+      })),
       meta: {
         total,
         page,
@@ -145,7 +149,12 @@ export class StudiesService {
       study.reports = [];
     }
 
-    return { data: study };
+    return {
+      data: {
+        ...study,
+        tatMinutes: totalTatMinutes(study),
+      },
+    };
   }
 
   async getSeries(studyUid: string, user?: { id: string; role: UserRole; hospitalId?: string }) {
@@ -187,7 +196,12 @@ export class StudiesService {
       orderBy: { studyDate: 'desc' },
     });
 
-    return { data: priors };
+    return {
+      data: priors.map((prior) => ({
+        ...prior,
+        tatMinutes: totalTatMinutes(prior),
+      })),
+    };
   }
 
   async submit(dto: CreateStudyDto, hospitalId: string) {

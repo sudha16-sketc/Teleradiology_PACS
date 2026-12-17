@@ -13,6 +13,7 @@ import { HospitalStudyTimeline } from "@/components/hospital/HospitalStudyTimeli
 import { formatDateTime } from "@/lib/format";
 import { StudyHistoryDialog } from "@/components/hospital/StudyHistoryDialog";
 import { StudyImageCount } from "@/components/study/StudyImageCount";
+import { StudyTAT } from "@/components/study/StudyTAT";
 
 interface TimelineEvent {
   status: StudyStatus;
@@ -298,6 +299,9 @@ export default function HospitalTrackerPage() {
                 <span className="text-xs text-text-muted">
                   Gender: {activeStudy.patient?.gender ?? "—"}
                 </span>
+                <span className="text-xs text-text-muted">
+                  <StudyTAT minutes={activeStudy.tatMinutes} label />
+                </span>
                 <span className="font-mono text-xs text-text-muted">
                   {activeStudy.accessionNumber}
                 </span>
@@ -357,6 +361,9 @@ export default function HospitalTrackerPage() {
                         <div>{s.patient?.displayName ?? "—"}</div>
                         <div className="text-xs font-normal text-text-muted">
                           Gender: {s.patient?.gender ?? "—"}
+                        </div>
+                        <div className="text-xs font-normal text-text-muted">
+                          <StudyTAT minutes={s.tatMinutes} label />
                         </div>
                       </td>
                       <td className="px-4 py-2.5 text-text-muted">

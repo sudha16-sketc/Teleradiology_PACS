@@ -11,6 +11,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { SkeletonTable } from "@/components/ui/Skeleton";
 import { ReportStatusBadge } from "@/components/ui/ReportStatusBadge";
 import { formatDate } from "@/lib/format";
+import { StudyTAT } from "@/components/study/StudyTAT";
 
 const REPORT_STATUS_FILTERS = [
   { label: "Draft", value: "DRAFT" },
@@ -212,6 +213,9 @@ export default function ReportsPage() {
                   </span>
                   <span className="text-xs text-text-muted">
                     Gender: {report.study?.patient?.gender ?? "—"}
+                  </span>
+                  <span className="text-xs text-text-muted">
+                    <StudyTAT minutes={report.study?.tatMinutes} label />
                   </span>
                 </div>
                 <div className="flex flex-col">

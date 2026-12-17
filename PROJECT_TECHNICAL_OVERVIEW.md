@@ -790,7 +790,7 @@ This is an environment/tooling verification failure, not evidence of a source co
 | 5. Clinical history editing/deletion | Not implemented | Read and supporting-file upload endpoints exist | Add PATCH/DELETE endpoints and UI actions with pre-assignment and role/state guards |
 | 6. Display image counts | Implemented | `seriesCount`, `instanceCount` in study model and submission/metadata UI | Verify counts after ZIP/raw/nondicom uploads |
 | 7. Gender visibility | Implemented | Gender in submit, patient model, history dialog, metadata and print | Add consistent labels/enums and verify no values leak unexpectedly |
-| 8. TAT visibility | Implemented | Worklist `tatMinutes`, analytics TAT, SLA calculations | Define and document reporting versus total TAT semantics |
+| 8. TAT visibility | Implemented | Study, worklist, report-list, and detail APIs derive total `tatMinutes` from `receivedAt ?? createdAt` through `completedAt`; analytics also reports reporting TAT from assignment through sign-off | None |
 | 9. Shareable study links | Not implemented | No public token/share model or route found | Define authorization model, expiring signed tokens, UI, audit, and revocation |
 | 10. Fix DICOM viewer/server availability | Implemented partially; operationally unverified | Availability API, recovery panel, reconciliation | Verify live services, restart behavior, networking, health and reingest |
 | 11. Fix ZIP multi-DICOM uploads | Implemented with extraction/hardening; live verification pending | ZIP extraction and DICOM hierarchy code/tests | Run real ZIP fixtures and large/mixed archives |

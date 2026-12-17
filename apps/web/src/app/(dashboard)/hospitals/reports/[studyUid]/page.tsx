@@ -9,6 +9,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { formatDateTime } from "@/lib/format";
+import { StudyTAT } from "@/components/study/StudyTAT";
 
 interface StudyEnvelope {
   data: Study;
@@ -157,7 +158,8 @@ export default function HospitalReportDetailPage() {
           <div className="text-sm text-text-muted">
             {study.studyDescription || "Radiology Study"} ·{" "}
             {study.accessionNumber} · {study.modality} · Gender:{" "}
-            {study.patient?.gender ?? "—"}
+            {study.patient?.gender ?? "—"} ·{" "}
+            <StudyTAT minutes={study.tatMinutes} label />
           </div>
         </div>
         <StatusBadge status={status} />

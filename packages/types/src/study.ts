@@ -66,6 +66,7 @@ export interface Study {
   dueAt?: string;
   seriesCount: number;
   instanceCount: number;
+  tatMinutes?: number | null;
   slaDeadline?: string;
   uploadedFileName?: string;
   createdAt: string;

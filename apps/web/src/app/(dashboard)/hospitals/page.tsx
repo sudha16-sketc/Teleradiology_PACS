@@ -13,6 +13,7 @@ import { SkeletonTable } from "@/components/ui/Skeleton";
 import { apiClient } from "@/lib/api-client";
 import { StudyHistoryDialog } from "@/components/hospital/StudyHistoryDialog";
 import { StudyImageCount } from "@/components/study/StudyImageCount";
+import { StudyTAT } from "@/components/study/StudyTAT";
 
 interface StudiesEnvelope {
   data: Study[];
@@ -192,6 +193,9 @@ export default function HospitalPortalPage() {
                       <div>{s.patient?.displayName}</div>
                       <div className="text-xs font-normal text-text-muted">
                         Gender: {s.patient?.gender ?? "—"}
+                      </div>
+                      <div className="text-xs font-normal text-text-muted">
+                        <StudyTAT minutes={s.tatMinutes} label />
                       </div>
                     </td>
                     <td className="px-4 py-2.5 font-mono text-xs text-text-muted">

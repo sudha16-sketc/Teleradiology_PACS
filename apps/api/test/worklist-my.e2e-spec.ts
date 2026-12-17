@@ -266,6 +266,53 @@ describe('GET /api/worklist/my', () => {
     expect(item.study.reports[0].author).not.toHaveProperty('authVersion');
   });
 
+  it('derives total TAT from study lifecycle timestamps for list and detail APIs', async () => {
+    const receivedAt = new Date('2024-01-01T00:00:00.000Z');
+    const completedAt = new Date('2024-01-01T02:30:00.000Z');
+    const studyRecord = await prisma.study.findUniqueOrThrow({
+      where: { id: assignedStudy.id },
+      select: { accessionNumber: true },
+    });
+    const studySearch = encodeURIComponent(studyRecord.accessionNumber);
+    await prisma.study.update({
+      where: { id: assignedStudy.id },
+      data: { receivedAt, completedAt },
+    });
+    await prisma.worklistItem.update({
+      where: { studyId: assignedStudy.id },
+      data: { tatMinutes: 999, completedAt },
+    });
+
+    const studyList = await managerAgent
+      .get(`/api/studies?search=${studySearch}`)
+      .expect(200);
+    const listedStudy = studyList.body.data.find(
+      (study: any) => study.studyInstanceUid === assignedStudy.studyInstanceUid,
+    );
+    expect(listedStudy.tatMinutes).toBe(150);
+
+    const studyDetail = await managerAgent
+      .get(`/api/studies/${assignedStudy.studyInstanceUid}`)
+      .expect(200);
+    expect(studyDetail.body.data.tatMinutes).toBe(150);
+
+    const worklist = await managerAgent
+      .get(`/api/worklist?search=${studySearch}`)
+      .expect(200);
+    const worklistItem = worklist.body.data.find(
+      (item: any) => item.study?.studyInstanceUid === assignedStudy.studyInstanceUid,
+    );
+    expect(worklistItem.tatMinutes).toBe(150);
+
+    const reportList = await managerAgent
+      .get('/api/reports?pageSize=100')
+      .expect(200);
+    const listedReport = reportList.body.data.find(
+      (report: any) => report.study?.studyInstanceUid === assignedStudy.studyInstanceUid,
+    );
+    expect(listedReport.study.tatMinutes).toBe(150);
+  });
+
   it('returns an empty worklist for a radiologist with no assignments', async () => {
     const res = await radOtherAgent.get('/api/worklist/my').expect(200);
     expect(res.body.data).toEqual([]);

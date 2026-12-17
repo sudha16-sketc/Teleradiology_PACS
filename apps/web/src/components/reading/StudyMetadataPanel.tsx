@@ -7,6 +7,7 @@ import type { Study } from "@axis/types";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PriorityBadge } from "@/components/ui/PriorityBadge";
 import { StudyImageCount } from "@/components/study/StudyImageCount";
+import { StudyTAT } from "@/components/study/StudyTAT";
 
 function CollapsibleSection({
   title,
@@ -102,6 +103,10 @@ export function StudyMetadataPanel({ study }: StudyMetadataPanelProps) {
                 showSeries
               />
             }
+          />
+          <FieldRow
+            label="Total TAT"
+            value={<StudyTAT minutes={study.tatMinutes} />}
           />
         </div>
       </CollapsibleSection>

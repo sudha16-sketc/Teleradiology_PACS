@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { SkeletonTable } from "@/components/ui/Skeleton";
 import { StudyImageCount } from "@/components/study/StudyImageCount";
+import { StudyTAT } from "@/components/study/StudyTAT";
 
 const PRIORITY_ORDER: Record<StudyPriority, number> = {
   STAT: 0,
@@ -144,6 +145,9 @@ export default function MyQueuePage() {
                   </span>
                   <span className="text-xs text-text-muted">
                     Gender: {item.study?.patient?.gender ?? "—"}
+                  </span>
+                  <span className="text-xs text-text-muted">
+                    <StudyTAT minutes={item.tatMinutes} label />
                   </span>
                 </div>
               </div>

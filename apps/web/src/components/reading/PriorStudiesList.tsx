@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import type { Study } from "@axis/types";
 import { apiClient } from "@/lib/api-client";
+import { StudyTAT } from "@/components/study/StudyTAT";
 
 interface PriorStudiesEnvelope {
   data: Study[];
@@ -71,7 +72,8 @@ export function PriorStudiesList({ studyUid }: { studyUid: string }) {
                     </span>
                     <span className="text-xs text-text-muted">
                       {new Date(study.studyDate).toLocaleDateString()} ·{" "}
-                      {study.modality}
+                      {study.modality} ·{" "}
+                      <StudyTAT minutes={study.tatMinutes} label />
                     </span>
                   </div>
                   <StatusBadge status={study.status} />
