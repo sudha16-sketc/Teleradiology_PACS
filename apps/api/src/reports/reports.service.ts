@@ -516,7 +516,8 @@ export class ReportsService {
       });
       if (
         latestReport?.id !== report.id ||
-        ![ReportStatus.SIGNED, ReportStatus.MANAGER_APPROVED].includes(report.status) ||
+        (report.status !== ReportStatus.SIGNED &&
+          report.status !== ReportStatus.MANAGER_APPROVED) ||
         !HOSPITAL_VISIBLE_STATES.includes(study.status)
       ) {
         throw new NotFoundException('Shared report is unavailable');
@@ -590,7 +591,8 @@ export class ReportsService {
     const report = await this.getLatestReport(study.id);
     if (
       !report ||
-      ![ReportStatus.SIGNED, ReportStatus.MANAGER_APPROVED].includes(report.status)
+      (report.status !== ReportStatus.SIGNED &&
+        report.status !== ReportStatus.MANAGER_APPROVED)
     ) {
       throw new ConflictException('A finalized report is required to create a share link.');
     }
